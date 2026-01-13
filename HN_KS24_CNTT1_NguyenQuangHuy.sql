@@ -1,12 +1,14 @@
-CREATE DATABASE StudentDB;
-USE StudentDB;
--- 1. Bảng Khoa
+DROP DATABASE IF EXISTS QLSinhVien;
+CREATE DATABASE QLSinhVien;
+USE QLSinhVien;
+
+-- Bảng Khoa
 CREATE TABLE Department (
     DeptID CHAR(5) PRIMARY KEY,
     DeptName VARCHAR(50) NOT NULL
 );
 
--- 2. Bảng SinhVien
+-- Bảng Sinh viên
 CREATE TABLE Student (
     StudentID CHAR(6) PRIMARY KEY,
     FullName VARCHAR(50),
@@ -16,14 +18,14 @@ CREATE TABLE Student (
     FOREIGN KEY (DeptID) REFERENCES Department(DeptID)
 );
 
--- 3. Bảng MonHoc
+-- Bảng Môn học
 CREATE TABLE Course (
     CourseID CHAR(6) PRIMARY KEY,
     CourseName VARCHAR(50),
     Credits INT
 );
 
--- 4. Bảng DangKy
+-- Bảng Đăng ký
 CREATE TABLE Enrollment (
     StudentID CHAR(6),
     CourseID CHAR(6),
@@ -32,6 +34,11 @@ CREATE TABLE Enrollment (
     FOREIGN KEY (StudentID) REFERENCES Student(StudentID),
     FOREIGN KEY (CourseID) REFERENCES Course(CourseID)
 );
+
+-- =====================================================
+-- 2. DỮ LIỆU MẪU
+-- =====================================================
+
 INSERT INTO Department VALUES
 ('IT','Information Technology'),
 ('BA','Business Administration'),
@@ -65,27 +72,93 @@ INSERT INTO Enrollment VALUES
 ('S00008','C00001',5.5),
 ('S00008','C00002',6.5);
 
--- phan A
--- cau 1:
+-- PHẦN A
+-- Câu 1:
 CREATE VIEW View_StudentBasic AS
-SELECT StudentID, FullName , DeptName
-FROM Student;
+SELECT 
+    s.StudentID,
+    s.FullName,
+    d.DeptName
+FROM Student s
+JOIN Department d ON s.DeptID = d.DeptID;
 
-SELECT *
-FROM View_StudentBasic;
+SELECT * FROM View_StudentBasic;
 
--- cau 2:
-CREATE INDEX idx_fullname on Student (FullName);
+-- Câu 2
+CREATE INDEX idx_student_fullname
+ON Student(FullName);
 
--- cau 3:
+-- Câu 3
 DELIMITER $$
 
-CREATE PROCEDURE GetStudentsIT(
-	IN DeptName VARCHAR(50)
-)
-
+CREATE PROCEDURE GetStudentsIT()
 BEGIN
-	SELECT *
-	FROM Student 
-	WHERE DeptID = 'IT'
+    SELECT 
+        s.StudentID,
+        s.FullName,
+        s.Gender,
+        s.BirthDate,
+        d.DeptName
+    FROM Student s
+    JOIN Department d ON s.DeptID = d.DeptID
+    WHERE d.DeptName = 'Information Technology';
+END $$
+
 DELIMITER ;
+
+CALL GetStudentsIT();
+
+-- PHẦN B
+-- Câu 4a
+CREATE VIEW View_StudentCountByDept AS
+SELECT 
+    d.DeptName,
+    COUNT(s.StudentID) AS TotalStudents
+FROM Department d
+LEFT JOIN Student s ON d.DeptID = s.DeptID
+GROUP BY d.DeptName;
+
+-- Câu 4b
+SELECT *
+FROM View_StudentCountByDept
+ORDER BY TotalStudents DESC
+LIMIT 1;
+
+-- Câu 5a
+DELIMITER $$
+
+CREATE PROCEDURE GetTopScoreStudent(
+    IN p_CourseID CHAR(6)
+)
+BEGIN
+    SELECT 
+        s.StudentID,
+        s.FullName,
+        e.Score
+    FROM Enrollment e
+    JOIN Student s ON e.StudentID = s.StudentID
+    WHERE e.CourseID = p_CourseID
+      AND e.Score = (
+          SELECT MAX(Score)
+          FROM Enrollment
+          WHERE CourseID = p_CourseID
+      );
+END $$
+
+DELIMITER ;
+
+-- Câu 5b
+CALL GetTopScoreStudent('C00001');
+
+-- PHẦN C – GIỎI
+-- Câu 6a
+CREATE VIEW View_IT_Enrollment_DB AS
+SELECT 
+    e.StudentID,
+    e.CourseID,
+    e.Score
+FROM Enrollment e
+JOIN Student s ON e.StudentID = s.StudentID
+WHERE s.DeptID = 'IT'
+  AND e.CourseID = 'C00001'
+WITH CHECK OPTION;
